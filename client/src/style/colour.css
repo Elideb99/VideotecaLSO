@@ -1,0 +1,80 @@
+:root {
+    /* Colori principali */
+    --background-color: #0f172a; /* Blu scuro per lo sfondo */
+    --primary-color: #00aaff; /* Blu Disney+ */
+    --secondary-color: #ffffff; /* Bianco */
+    --accent-color: #2873ad; /* Giallo Disney per evidenziati */
+    --text-color: #ffffff; /* Testo principale bianco */
+    --text-secondary: #d1d1d1; /* Testo secondario grigio chiaro */
+     --text-dark: #1a1a1a;
+    /* Colori per pulsanti e hover */
+    --button-bg: #00aaff; /* Blu per i pulsanti */
+    --button-hover-bg: #0088cc; /* Blu più scuro al passaggio del mouse */
+    --button-text: #ffffff; /* Bianco per il testo nei pulsanti */
+  }
+  
+  body {
+    background-color: var(--background-color);
+    color: var(--text-color);
+    font-family: 'Arial', sans-serif;
+    margin: 0;
+    padding: 0;
+  }
+  
+  h1, h2, h3 {
+    color: var(--primary-color);
+  }
+  
+  button {
+    background-color: var(--button-bg);
+    color: var(--button-text);
+    border: none;
+    padding: 10px 20px;
+    font-size: 16px;
+    cursor: pointer;
+    border-radius: 5px;
+  }
+  
+  button:hover {
+    background-color: var(--button-hover-bg);
+  }
+  
+  .movie-card {
+    background-color: #1a2637; /* Blu molto scuro per le card */
+    border-radius: 10px;
+    padding: 15px;
+    margin: 10px;
+    color: var(--text-color);
+  }
+  
+  .movie-card:hover {
+    transform: scale(1.05);
+    transition: all 0.3s ease-in-out;
+  }
+  
+  .search-bar {
+    background-color: var(--secondary-color);
+    color: var(--text-secondary);
+    border: 1px solid var(--primary-color);
+    padding: 10px;
+    border-radius: 5px;
+    width: 300px;
+  }
+  
+  .search-bar input {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-color);
+    font-size: 16px;
+    width: 100%;
+  }
+  
+  .search-bar button {
+    background-color: var(--primary-color);
+    color: var(--button-text);
+    border: none;
+    padding: 10px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
