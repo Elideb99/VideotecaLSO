@@ -77,7 +77,9 @@ int main() {
                       strstr(buffer, "POST /utente/login") ? "login" :
                       strstr(buffer, "POST /utente/esiste") ? "exists" :
                       strstr(buffer, "GET /film/all") ? "list" :
-                      strstr(buffer, "POST /film/add") ? "addfilm" : NULL;
+                      strstr(buffer, "POST /film/add") ? "addfilm" :
+                      strstr(buffer, "POST /film/noleggia") ? "noleggiafilm" : 
+                      strstr(buffer, "POST /film/restituisci") ? "restituiscifilm": NULL;
 
         if (route && strcmp(route, "list") == 0) {
             char* film_list_json = list_all_films();
@@ -165,7 +167,51 @@ int main() {
             } else {
                 send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Campi mancanti nel JSON.\"}");
             }
-        } else {
+        }else if (strcmp(route, "noleggiafilm") == 0) {
+            const cJSON* email = cJSON_GetObjectItem(json, "email");
+            const cJSON* idfilm = cJSON_GetObjectItem(json, "film_id");
+        
+            if (email && idfilm) {
+                int result = noleggia_film(email->valuestring, idfilm->valueint, 2); // ad esempio massimo 2 copie per utente
+        
+                switch(result) {
+                    case 1:
+                        send_json_response(clientSocket, "200 OK", "{\"message\":\"Noleggio effettuato con successo!\"}");
+                        break;
+                    case -3:
+                        send_json_response(clientSocket, "404 Not Found", "{\"message\":\"Utente non trovato.\"}");
+                        break;
+                    case -5:
+                        send_json_response(clientSocket, "409 Conflict", "{\"message\":\"Nessuna copia disponibile.\"}");
+                        break;
+                    case -7:
+                        send_json_response(clientSocket, "409 Conflict", "{\"message\":\"Hai raggiunto il numero massimo di copie per questo film.\"}");
+                        break;
+                    default:
+                        send_json_response(clientSocket, "500 Internal Server Error", "{\"message\":\"Errore durante il noleggio.\"}");
+                        break;
+                }
+            } else {
+            send_json_response(clientSocket, "404 Not Found", "{\"message\":\"Endpoint non trovato.\"}");
+        }
+        }
+        else if (strcmp(route, "restituiscifilm") == 0) {
+            const cJSON* email = cJSON_GetObjectItem(json, "email");
+            const cJSON* film_id = cJSON_GetObjectItem(json, "film_id");
+        
+            if (email && film_id) {
+                int result = restituisci_film(email->valuestring, film_id->valueint);
+                if (result == 1) {
+                    send_json_response(clientSocket, "200 OK", "{\"message\":\"Film restituito con successo.\"}");
+                } else if (result == -5) {
+                    send_json_response(clientSocket, "404 Not Found", "{\"message\":\"Nessun prestito attivo trovato.\"}");
+                } else {
+                    send_json_response(clientSocket, "500 Internal Server Error", "{\"message\":\"Errore durante la restituzione del film.\"}");
+                }
+            } else {
+                send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Campi mancanti nel JSON.\"}");
+            }
+        }else {
             send_json_response(clientSocket, "404 Not Found", "{\"message\":\"Endpoint non trovato.\"}");
         }
 

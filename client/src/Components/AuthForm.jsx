@@ -59,6 +59,7 @@ function AuthForm({ type, onPasswordReset }) {
   
           if (res.data.status === "success" && res.data.message === "Login effettuato con successo!") {
             alert("Login effettuato con successo!");
+            localStorage.setItem('userEmail', email);
             setEmail('');
             setPassword('');
             navigate('/home');

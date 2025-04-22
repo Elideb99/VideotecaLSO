@@ -1,50 +1,51 @@
 import React from 'react';
 
-const MovieCard = ({ movie, onRent }) => {
- /* return (
+const MovieCard = ({ movie, onRent , inCart }) => {
+  return (
     <div style={{
       backgroundColor: 'white',
       color: 'var(--text-dark)',
       border: '1px solid var(--primary-color)',
       borderRadius: '12px',
-      padding: '1rem',
+      padding: '0.75rem',
       boxShadow: '0 4px 10px rgba(0,0,0,0.1)',
       display: 'flex',
       flexDirection: 'column',
       justifyContent: 'space-between',
       transition: 'transform 0.3s ease'
     }}
-      onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.03)'}
+      onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.02)'}
       onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
     >
       <h3 style={{
-        margin: '0 0 0.5rem 0',
+        margin: '0 0 0.4rem 0',
         color: 'var(--primary-color)',
         display: 'flex',
         alignItems: 'center',
         gap: '0.5rem'
       }}>
-        🎬 {movie.title}
+        🎬 {movie.titolo}
       </h3>
-      <p style={{ margin: '0.25rem 0' }}><strong>Genere:</strong> {movie.genre}</p>
-      <p style={{ margin: '0.25rem 0' }}><strong>Anno:</strong> {movie.year}</p>
+      <p style={{ margin: '0.25rem 0' }}><strong>Genere:</strong> {movie.genere}</p>
+      <p style={{ margin: '0.25rem 0' }}><strong>Regista:</strong> {movie.regista}</p>
       <button
         onClick={() => onRent(movie)}
+        disabled={inCart}
         style={{
           marginTop: '1rem',
-          backgroundColor: 'red',
+          backgroundColor: inCart ? '#aaa' : 'red',
+          cursor: inCart ? 'not-allowed' : 'pointer',
           color: 'white',
           border: 'none',
           padding: '0.5rem',
           borderRadius: '6px',
-          cursor: 'pointer',
           fontWeight: 'bold'
         }}
       >
-        Noleggia
+         {inCart ? '🎥 Già nel carrello' : 'Noleggia'}
       </button>
     </div>
-  );*/
+  );
 };
 
 export default MovieCard;

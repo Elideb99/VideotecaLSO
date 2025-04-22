@@ -3,7 +3,7 @@ import AuthForm from './AuthForm';
 import PasswordResetForm from './PasswordResetForm';
 
 
-function AuthPage({ onLoginSuccess }) {
+function AuthPage() {
   const [mode, setMode] = useState('login');
   const [showResetForm, setShowResetForm] = useState(false);
 

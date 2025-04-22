@@ -2,6 +2,7 @@ import React, { useState,useEffect } from 'react';
 import SearchBar from './SearchBar';
 import MovieList from './MovieList';
 
+
 function Home() {
 
     const [search, setSearch] = useState('');
@@ -11,9 +12,91 @@ function Home() {
     const [showCart, setShowCart] = useState(false);
     const [showProfile, setShowProfile] = useState(false);
 
+
+    const [userEmail, setUserEmail] = useState('');
+
+
+    /*useEffect(() => {
+    const savedEmail = localStorage.getItem('userEmail');
+    if (savedEmail) {
+    setUserEmail(savedEmail);
+    }
+    }, []);
+
+    useEffect(() => {
+      const savedEmail = localStorage.getItem('userEmail');
+      if (savedEmail) setUserEmail(savedEmail);
+    
+      fetch('http://localhost:8080/film/all')
+        .then(response => response.json())
+        .then(data => {
+          // supponiamo che il tuo backend restituisca un array di oggetti con titolo, genere, regista, anno
+          setAvailableMovies(data);
+        })
+        .catch(error => {
+          console.error("Errore nel recupero dei film:", error);
+        });
+    }, []);
+    
+    //leggi il carrello 
+    useEffect(() => {
+      const savedCart = localStorage.getItem('cart');
+      const savedEmail = localStorage.getItem('userEmail');
+      const savedRented = localStorage.getItem('rentedMovies');
+
+      if (savedCart) setCart(JSON.parse(savedCart));
+      if (savedEmail) setUserEmail(savedEmail);
+      if (savedRented) setRentedMovies(JSON.parse(savedRented));
+
+    }, []);*/
+
+    useEffect(() => {
+      const savedEmail = localStorage.getItem('userEmail');
+      const savedCart = localStorage.getItem('cart');
+      const savedRented = localStorage.getItem('rentedMovies');
+    
+      if (savedEmail) setUserEmail(savedEmail);
+      if (savedCart) setCart(JSON.parse(savedCart));
+      if (savedRented) setRentedMovies(JSON.parse(savedRented));
+    
+      fetch('http://localhost:8080/film/all')
+        .then(response => response.json())
+        .then(data => {
+          setAvailableMovies(data);
+        })
+        .catch(error => {
+          console.error("Errore nel recupero dei film:", error);
+        });
+    }, []);
+    
+    
+    //salvi il carrello
+    useEffect(() => {
+      localStorage.setItem('cart', JSON.stringify(cart));
+    }, [cart]);
+
+    useEffect(() => {
+      localStorage.setItem('rentedMovies', JSON.stringify(rentedMovies));
+    }, [rentedMovies]);
+    
+    
+
+    const handleLogout = () => {
+    const conferma = window.confirm('Sei sicuro di voler effettuare il logout?');
+    if (conferma) {
+    localStorage.removeItem('userEmail');
+    window.location.href = '/authpage'; 
+  }
+    };
+    
+
     const handleRent = (movie) => {
-        setCart([...cart, movie]);
-        setAvailableMovies(availableMovies.filter(m => m !== movie));
+      const isAlreadyInCart = cart.some(m => m.titolo === movie.titolo && m.regista === movie.regista);
+      if (isAlreadyInCart) {
+        alert("🎬 Questo film è già nel carrello.");
+        return;
+      }
+      setCart([...cart, movie]);
       };
     
       const handleCheckout = () => {
@@ -43,11 +126,9 @@ function Home() {
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
       <h1 style={{ fontSize: '1.4rem', color: 'white', margin: 0 }}>
-       Benvenuto su Videoteca!
-      </h1>
-       {/* <h1 style={{ fontSize: '2.2rem', color: 'var(--primary-color)' }}>
-          Ciao, {userEmail.split('@')[0]}!
-  </h1>*/}
+  Benvenuto su Videoteca{userEmail ? `, ${userEmail.split('@')[0]}!` : '!'}
+</h1>
+
         <div style={{ display: 'flex', gap: '0.5rem' }}>
          <button onClick={() => setShowProfile(!showProfile)}
             style={{
@@ -61,7 +142,7 @@ function Home() {
             }}>
             📂 Profilo
           </button>
-          <button 
+          <button onClick={handleLogout}
             style={{
               backgroundColor: '#E61022',
               color: 'white',
@@ -89,7 +170,12 @@ function Home() {
       </div>
 
       <SearchBar search={search} setSearch={setSearch} />
-      <MovieList movies={filteredMovies} onRent={handleRent} /> 
+      <MovieList
+      movies={filteredMovies}
+      onRent={handleRent}
+      cart={cart}
+      />
+ 
       {/* Carrello */}
       {showCart && (
         <div style={{
@@ -106,14 +192,13 @@ function Home() {
             <h3>🎥 Carrello</h3>
             <ul>
               {cart.map((movie, index) => (
-                /*<li key={index}>{movie.titolo}</li>*/
                 <li key={index}>
-  {movie.title} ({movie.year}) - {movie.genre}
+  <strong>{movie.titolo}</strong> - {movie.genere} | {movie.regista}
 </li>
 
               ))}
             </ul>
-            <button onClick={handleCheckout}
+            <button //onClick={handleCheckout}
               style={{
                 marginTop: '1rem', backgroundColor: 'var(--primary-color)', color: 'white',
                 border: 'none', padding: '0.5rem 1rem', borderRadius: '6px', cursor: 'pointer'
