@@ -4,7 +4,7 @@ function SearchBar({ search, setSearch }) {
   return (
     <input
       type="text"
-      placeholder=" Cerca un film..."
+      placeholder=" Cerca film per titolo..."
       value={search}
       onChange={(e) => setSearch(e.target.value)}
       style={{

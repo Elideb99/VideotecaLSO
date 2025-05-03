@@ -28,6 +28,8 @@ const MovieCard = ({ movie, onRent , inCart }) => {
       </h3>
       <p style={{ margin: '0.25rem 0' }}><strong>Genere:</strong> {movie.genere}</p>
       <p style={{ margin: '0.25rem 0' }}><strong>Regista:</strong> {movie.regista}</p>
+      <p style={{ margin: '0.25rem 0' }}><strong>Copie disponibili:</strong> {movie.copie_disponibili}</p>
+
       <button
         onClick={() => onRent(movie)}
         disabled={inCart}

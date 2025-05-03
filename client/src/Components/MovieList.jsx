@@ -10,7 +10,7 @@ function MovieList({ movies, onRent, cart }) {
           key={index}
           movie={movie}
           onRent={onRent}
-          inCart={cart.some(m => m.titolo === movie.titolo && m.regista === movie.regista)}
+          inCart={cart.some(m => m.titolo === movie.titolo && m.regista === movie.regista )}
         />
       ))}
     </div>

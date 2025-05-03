@@ -5,12 +5,39 @@ const PasswordResetForm = ({ onBack }) => {
   const [newPassword, setNewPassword] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
-  const handleReset = (e) => {
+  const handleReset = async (e) => {
     e.preventDefault();
-    // Simula invio al backend
-    console.log(`Reset per ${email}, nuova password: ${newPassword}`);
-    setSubmitted(true);
+  
+    try {
+      const response = await fetch("http://localhost:8080/utente/reset_password", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          email,
+          nuova_password: newPassword
+        })
+      });
+  
+      const data = await response.json();
+  
+      if (response.ok) {
+        console.log("✅ Password aggiornata:", data.message);
+        setSubmitted(true);
+        setTimeout(() => {
+          onBack(); // torna al login
+        }, 3000);
+      } else {
+        console.error("❌ Errore:", data.message);
+        alert("Errore: " + data.message);
+      }
+    } catch (error) {
+      console.error("❌ Errore durante la richiesta:", error);
+      alert("Errore di rete o server non disponibile");
+    }
   };
+  
 
   return (
     <form
@@ -68,7 +95,7 @@ const PasswordResetForm = ({ onBack }) => {
           </button>
         </>
       )}
-      <button
+      {/*<button
         type="button"
         onClick={onBack}
         style={{
@@ -82,7 +109,7 @@ const PasswordResetForm = ({ onBack }) => {
         }}
       >
         🔙 Torna al login
-      </button>
+      </button>*/}
     </form>
   );
 };
