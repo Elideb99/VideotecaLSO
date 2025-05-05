@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import SearchBar from './SearchBar';
 import MovieList from './MovieList';
@@ -50,8 +49,6 @@ function Home() {
         console.error("Errore nel recupero dei film:", error);
       });
   }, []);
-  
-  
 
   // Salvataggio dello stato del carrello
   useEffect(() => {
@@ -103,14 +100,14 @@ function Home() {
   
     // Per ogni film nel carrello, invia una richiesta al backend per noleggiarlo
     cart.forEach((movie) => {
-      fetch('http://localhost:8080/noleggia', {
+      fetch('http://localhost:8080/film/noleggia', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           email: userEmail,  // Usa l'email dell'utente che è loggato
-          titolo: movie.titolo,  // Il titolo del film
+          film_id: movie.idfilm,
         }),
       })
         .then(response => response.json())
@@ -130,17 +127,65 @@ function Home() {
     });
   };
   
-
+  const handleShowProfile = () => {
+    setLoadingProfile(true);
+    
+    fetch('http://localhost:8080/film/noleggiati', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: userEmail,  // Usa l'email dell'utente che è loggato
+      }),
+    })
+      .then(response => response.json())
+      .then(data => {
+        setRentedMovies(data);
+        setLoadingProfile(false);
+        setShowProfile(true);
+      })
+      .catch(error => {
+        console.error('Errore nel caricamento del profilo:', error);
+        setLoadingProfile(false);
+        alert('Errore nel caricamento dei film noleggiati.');
+      });
+  };
   
  
-  
-
   // Restituzione di un film
   const handleReturn = (movie) => {
-    setRentedMovies(rentedMovies.filter(m => m !== movie));
-    setAvailableMovies([...availableMovies, movie]);
+    fetch('http://localhost:8080/film/restituiscifilm', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: userEmail,
+        film_id: movie.idfilm,
+      }),
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.message === "Film restituito con successo.") {
+        alert(`✅ Film "${movie.titolo}" restituito con successo!`);
+        // Rimuovi dalla lista dei noleggiati e aggiorna le copie disponibili
+        setRentedMovies(rentedMovies.filter(m => m.idfilm !== movie.idfilm));
+        fetch('http://localhost:8080/film/all')
+        .then(response => response.json())
+        .then(data => {
+          setAvailableMovies(data);
+        });
+      } else {
+        alert(`❌ Errore: ${data.message}`);
+      }
+    })
+    .catch(error => {
+      console.error('Errore durante la restituzione:', error);
+      alert('Errore nella restituzione del film. Riprova più tardi.');
+    });
   };
-
+  
 
 
   return (
@@ -158,6 +203,7 @@ function Home() {
 
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           <button 
+            onClick={handleShowProfile}
             style={{
               backgroundColor: '#00bcd4',
               color: 'white',

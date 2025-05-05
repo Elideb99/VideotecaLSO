@@ -78,9 +78,8 @@ int main() {
                       strstr(buffer, "POST /utente/esiste") ? "exists" :
                       strstr(buffer, "GET /film/all") ? "list" :
                       strstr(buffer, "POST /film/add") ? "addfilm" :
+                      strstr(buffer, "POST /film/noleggiati") ? "listnoleggiati" :
                       strstr(buffer, "POST /film/noleggia") ? "noleggiafilm" :
-                      //strstr(buffer, "POST /film/noleggia") ? "noleggiafilm" : 
-                     //strstr(buffer, "GET /film/allbyuser") ? "listbyuser" : 
                       strstr(buffer, "POST /utente/reset_password") ? "resetpwd" :
                       strstr(buffer, "POST /film/restituisci") ? "restituiscifilm": NULL;
 
@@ -125,21 +124,7 @@ int main() {
                 send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Campi mancanti nel JSON.\"}");
             }
 
-        } /*else if (strcmp(route, "listbyuser") == 0) {
-    const cJSON* email = cJSON_GetObjectItem(json, "email");
-        
-    if (email) {
-        char* user_films_json = list_films_by_user(email->valuestring);
-        send_json_response(clientSocket, "200 OK", user_films_json);
-        free(user_films_json);
-        closesocket(clientSocket);
-        continue;
-    } else {
-        send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Email mancante.\"}");
-        closesocket(clientSocket);
-        continue;
-    }
-}*/
+        } 
 else if (strcmp(route, "login") == 0) {
             const cJSON* email = cJSON_GetObjectItem(json, "email");
             const cJSON* password = cJSON_GetObjectItem(json, "password");
@@ -154,7 +139,9 @@ else if (strcmp(route, "login") == 0) {
                 send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Username o Password mancanti.\"}");
             }
 
-        } else if (strcmp(route, "resetpwd") == 0) {
+        }
+        
+ else if (strcmp(route, "resetpwd") == 0) {
     const cJSON* email = cJSON_GetObjectItem(json, "email");
     const cJSON* new_password = cJSON_GetObjectItem(json, "nuova_password");
 
@@ -202,7 +189,24 @@ else if (strcmp(route, "exists") == 0) {
             } else {
                 send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Campi mancanti nel JSON.\"}");
             }
-        }/*else if (strcmp(route, "noleggiafilm") == 0) {
+        }
+        else if (strcmp(route, "listnoleggiati") == 0) {
+    const cJSON* email = cJSON_GetObjectItem(json, "email");
+
+    if (email) {
+        char* result_json = list_film_noleggiati_non_restituiti(email->valuestring);
+        if (result_json) {
+            send_json_response(clientSocket, "200 OK", result_json);
+            free(result_json);
+        } else {
+            send_json_response(clientSocket, "500 Internal Server Error", "{\"message\":\"Errore durante il recupero dei film noleggiati.\"}");
+        }
+    } else {
+        send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Email mancante.\"}");
+    }
+}
+
+        else if (strcmp(route, "noleggiafilm") == 0) {
             const cJSON* email = cJSON_GetObjectItem(json, "email");
             const cJSON* idfilm = cJSON_GetObjectItem(json, "film_id");
         
@@ -211,57 +215,26 @@ else if (strcmp(route, "exists") == 0) {
         
                 switch(result) {
                     case 1:
-                        send_json_response(clientSocket, "200 OK", "{\"message\":\"Noleggio effettuato con successo!\"}");
-                        break;
-                    case -3:
-                        send_json_response(clientSocket, "404 Not Found", "{\"message\":\"Utente non trovato.\"}");
-                        break;
-                    case -5:
-                        send_json_response(clientSocket, "409 Conflict", "{\"message\":\"Nessuna copia disponibile.\"}");
-                        break;
-                    case -6:
-                        send_json_response(clientSocket, "500 Internal Server Error", "{\"message\":\"Errore contando i prestiti attivi.\"}");
-                        break;
-                    case -7:
-                        send_json_response(clientSocket, "409 Conflict", "{\"message\":\"Hai raggiunto il numero massimo di copie per questo film.\"}");
-                        break;
-                    case -8:
-                        send_json_response(clientSocket, "500 Internal Server Error", "{\"message\":\"Errore durante l'inserimento del prestito.\"}");
-                        break;
-                    case -9:
-                        send_json_response(clientSocket, "500 Internal Server Error", "{\"message\":\"Errore aggiornando la disponibilità del film.\"}");
-                        break;
-                    case -10:
-                        send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Parametri non validi nella richiesta.\"}");
-                        break;
-                    case -1:
-                        send_json_response(clientSocket, "500 Internal Server Error", "{\"message\":\"Errore di connessione al database.\"}");
-                        break;
-                    default:
-                        send_json_response(clientSocket, "500 Internal Server Error", "{\"message\":\"Errore sconosciuto durante il noleggio.\"}");
-                        break;
+                    send_json_response(clientSocket, "200 OK", "{\"success\":true, \"message\":\"Noleggio effettuato con successo!\"}");
+                    break;
+                case -3:
+                    send_json_response(clientSocket, "404 Not Found", "{\"success\":false, \"message\":\"Utente non trovato.\"}");
+                    break;
+                case -5:
+                    send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Nessuna copia disponibile.\"}");
+                    break;
+                case -7:
+                    send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Hai raggiunto il numero massimo di copie per questo film.\"}");
+                    break;
+                default:
+                    send_json_response(clientSocket, "500 Internal Server Error", "{\"success\":false, \"message\":\"Errore durante il noleggio.\"}");
+                    break;
                 }
-                
             } else {
-            send_json_response(clientSocket, "404 Not Found", "{\"message\":\"Endpoint non trovato.\"}");
+                send_json_response(clientSocket, "400 Bad Request", "{\"success\":false, \"message\":\"Campi mancanti nel JSON.\"}");
+            }
         }
-        }*/
-        else if (strcmp(route, "noleggiafilm") == 0) {
-    const cJSON* email = cJSON_GetObjectItem(json, "email");
-    const cJSON* titolo = cJSON_GetObjectItem(json, "titolo");
-
-    if (email && titolo) {
-        int result = noleggia_movie(email->valuestring, titolo->valuestring);
-
-        if (result == 1) {
-            send_json_response(clientSocket, "200 OK", "{\"message\":\"Noleggio effettuato con successo.\"}");
-        } else {
-            send_json_response(clientSocket, "409 Conflict", "{\"message\":\"Noleggio fallito: nessuna copia disponibile o dati errati.\"}");
-        }
-    } else {
-        send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Email o titolo mancanti.\"}");
-    }
-}
+        
 
 
         else if (strcmp(route, "restituiscifilm") == 0) {
