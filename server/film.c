@@ -66,7 +66,6 @@ char* list_film_noleggiati_non_restituiti(const char* email) {
     return result_json;
 }
 
-
 int noleggia_film(const char* email, int idfilm, int max_per_film) {
     if (!email || strlen(email) == 0 || idfilm <= 0 || max_per_film <= 0)
         return -10;
@@ -80,7 +79,7 @@ int noleggia_film(const char* email, int idfilm, int max_per_film) {
     char email_escaped[256];
     mysql_real_escape_string(conn, email_escaped, email, strlen(email));
 
-    // 1. Recupera idutente
+    // 2. Ottieni ID utente
     snprintf(query, sizeof(query),
         "SELECT idutente FROM utente WHERE email = '%s'", email_escaped);
     if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mysql_fetch_row(res))) {
@@ -91,17 +90,56 @@ int noleggia_film(const char* email, int idfilm, int max_per_film) {
     int idutente = atoi(row[0]);
     mysql_free_result(res);
 
-    // 2. Verifica copie disponibili
+    // 3. Verifica se ci sono altri utenti online
     snprintf(query, sizeof(query),
-        "SELECT copie_disponibili FROM film WHERE idfilm = %d", idfilm);
-    if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mysql_fetch_row(res)) || atoi(row[0]) <= 0) {
+        "SELECT COUNT(DISTINCT film_id) FROM prestito WHERE utente_id = %d AND restituito = 0", idutente);
+    if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mysql_fetch_row(res))) {
         mysql_free_result(res);
         mysql_close(conn);
-        return -5;
+        return -11; // Errore nel conteggio dei film diversi
     }
+    int film_totali_noleggiati = atoi(row[0]);
     mysql_free_result(res);
 
-    // 3. Verifica prestiti attivi per lo stesso film
+    int max_film_diversi = 3; // Cambia qui per modificare il limite
+    if (film_totali_noleggiati >= max_film_diversi) {
+        mysql_close(conn);
+        return -12; // Troppi film diversi già noleggiati
+    }
+
+
+// 4. Verifica copie disponibili
+snprintf(query, sizeof(query),
+    "SELECT copie_disponibili FROM film WHERE idfilm = %d", idfilm);
+if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mysql_fetch_row(res))) {
+    if (res) mysql_free_result(res);
+    mysql_close(conn);
+    return -5;
+}
+int copie_disponibili = atoi(row[0]);
+mysql_free_result(res);
+
+// 4.1 Conta quante copie sono già in prestito
+snprintf(query, sizeof(query),
+    "SELECT COUNT(*) FROM prestito WHERE film_id = %d AND restituito = 0", idfilm);
+if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mysql_fetch_row(res))) {
+    if (res) mysql_free_result(res);
+    mysql_close(conn);
+    return -6;
+}
+int copie_prestito_attive = atoi(row[0]);
+mysql_free_result(res);
+
+int copie_prenotate_altri = atoi(row[0]);
+mysql_free_result(res);
+
+// 4.3 Verifica disponibilità effettiva
+if ((copie_prestito_attive + copie_prenotate_altri) >= copie_disponibili) {
+    mysql_close(conn);
+    return -13; // Film già noleggiato da altri o esaurito
+}
+
+    // 5. Verifica prestiti attivi per lo stesso film
     snprintf(query, sizeof(query),
         "SELECT COUNT(*) FROM prestito WHERE utente_id = %d AND film_id = %d AND restituito = 0", idutente, idfilm);
     if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mysql_fetch_row(res))) {
@@ -117,7 +155,7 @@ int noleggia_film(const char* email, int idfilm, int max_per_film) {
         return -7;
     }
 
-    // 4. Inserisci prestito (restituzione verrà calcolata dal trigger)
+    // 6. Inserisci prestito
     snprintf(query, sizeof(query),
         "INSERT INTO prestito (utente_id, film_id, data_prestito, restituito) VALUES (%d, %d, CURDATE(), 0)", idutente, idfilm);
     if (mysql_query(conn, query)) {
@@ -125,13 +163,15 @@ int noleggia_film(const char* email, int idfilm, int max_per_film) {
         return -8;
     }
 
-    // 5. Aggiorna disponibilità e numero prestiti
+    // 7. Aggiorna disponibilità e numero prestiti
     snprintf(query, sizeof(query),
         "UPDATE film SET copie_disponibili = copie_disponibili - 1, copie_totali = copie_totali + 1 WHERE idfilm = %d", idfilm);
     if (mysql_query(conn, query)) {
         mysql_close(conn);
         return -9;
     }
+
+
 
     mysql_close(conn);
     return 1; // Successo
@@ -189,6 +229,7 @@ int save_movie(const char* titolo, const char* genere, const char* regista, int 
 }
 
 int restituisci_film(const char* email, int idfilm){
+
     if (!email || strlen(email) == 0 || idfilm <= 0) {
         printf("[ERRORE] Parametri non validi.\n");
         return -10;
@@ -273,4 +314,62 @@ int restituisci_film(const char* email, int idfilm){
 
     mysql_close(conn);
     return 1; // Successo
+}
+
+char* controlla_prestiti_scaduti_utente(const char* email) {
+    if (!email || strlen(email) == 0)
+        return strdup("{\"error\":\"Email non valida\"}");
+
+    MYSQL* conn = connect_to_database();
+    if (!conn) return strdup("{\"error\":\"Connessione fallita\"}");
+
+    MYSQL_RES* res;
+    MYSQL_ROW row;
+    char query[1024];
+    char email_escaped[256];
+    mysql_real_escape_string(conn, email_escaped, email, strlen(email));
+
+    // 1. Ottieni ID utente
+    snprintf(query, sizeof(query),
+             "SELECT idutente FROM utente WHERE email = '%s'", email_escaped);
+    if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mysql_fetch_row(res))) {
+        mysql_free_result(res);
+        mysql_close(conn);
+        return strdup("{\"error\":\"Utente non trovato\"}");
+    }
+    int idutente = atoi(row[0]);
+    mysql_free_result(res);
+
+    // 2. Cerca prestiti scaduti e non restituiti
+    snprintf(query, sizeof(query),
+             "SELECT f.idfilm, f.titolo, p.data_restituzione "
+             "FROM prestito p "
+             "JOIN film f ON f.idfilm = p.film_id "
+             "WHERE p.utente_id = %d AND p.restituito = 0 AND p.data_restituzione < CURDATE()", idutente);
+
+    if (mysql_query(conn, query)) {
+        mysql_close(conn);
+        return strdup("{\"error\":\"Query fallita\"}");
+    }
+
+    res = mysql_store_result(conn);
+    if (!res) {
+        mysql_close(conn);
+        return strdup("{\"error\":\"Nessun risultato\"}");
+    }
+
+    cJSON* array = cJSON_CreateArray();
+    while ((row = mysql_fetch_row(res))) {
+        cJSON* item = cJSON_CreateObject();
+        cJSON_AddNumberToObject(item, "film_id", atoi(row[0]));
+        cJSON_AddStringToObject(item, "titolo", row[1]);
+        cJSON_AddStringToObject(item, "data_restituzione", row[2]);
+        cJSON_AddItemToArray(array, item);
+    }
+
+    char* result_json = cJSON_PrintUnformatted(array);
+    cJSON_Delete(array);
+    mysql_free_result(res);
+    mysql_close(conn);
+    return result_json;
 }

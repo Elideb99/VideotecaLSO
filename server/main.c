@@ -81,6 +81,7 @@ int main() {
                       strstr(buffer, "POST /film/noleggiati") ? "listnoleggiati" :
                       strstr(buffer, "POST /film/noleggia") ? "noleggiafilm" :
                       strstr(buffer, "POST /utente/reset_password") ? "resetpwd" :
+                      strstr(buffer, "POST /film/scaduti") ? "scadutifilm" : 
                       strstr(buffer, "POST /film/restituisci") ? "restituiscifilm": NULL;
 
         if (route && strcmp(route, "list") == 0) {
@@ -139,7 +140,24 @@ else if (strcmp(route, "login") == 0) {
                 send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Username o Password mancanti.\"}");
             }
 
+        } 
+    
+        else if (strcmp(route, "scadutifilm") == 0) {
+            const cJSON* email = cJSON_GetObjectItem(json, "email");
+        
+            if (email) {
+                char* result_json = controlla_prestiti_scaduti_utente(email->valuestring);
+                if (result_json) {
+                    send_json_response(clientSocket, "200 OK", result_json);
+                    free(result_json);
+                } else {
+                    send_json_response(clientSocket, "500 Internal Server Error", "{\"message\":\"Errore durante il controllo dei film scaduti.\"}");
+                }
+            } else {
+                send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Email mancante.\"}");
+            }
         }
+    
         
  else if (strcmp(route, "resetpwd") == 0) {
     const cJSON* email = cJSON_GetObjectItem(json, "email");
@@ -225,6 +243,9 @@ else if (strcmp(route, "exists") == 0) {
                     break;
                 case -7:
                     send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Hai raggiunto il numero massimo di copie per questo film.\"}");
+                    break;
+                case -13:
+                    send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Siamo spiacenti, il film è già stato noleggiato da un altro utente.\"}");
                     break;
                 default:
                     send_json_response(clientSocket, "500 Internal Server Error", "{\"success\":false, \"message\":\"Errore durante il noleggio.\"}");
