@@ -78,6 +78,22 @@ const PasswordResetForm = ({ onBack }) => {
             required
             style={inputStyle}
           />
+
+{<button
+        type="button"
+        onClick={onBack}
+        style={{
+          background: 'transparent',
+          border: 'none',
+          color: '#2D4275',
+          textDecoration: 'underline',
+          cursor: 'pointer',
+          fontSize: '0.9rem',
+          marginTop: '0rem'
+        }}
+      >
+        Password già modificata? Torna al login.
+      </button>}
           <button
             type="submit"
             style={{
@@ -88,28 +104,16 @@ const PasswordResetForm = ({ onBack }) => {
               border: 'none',
               borderRadius: '8px',
               cursor: 'pointer',
-              width: '100%'
+              
+              marginTop: '1.2rem',
+             
             }}
           >
             Conferma
           </button>
         </>
       )}
-      {/*<button
-        type="button"
-        onClick={onBack}
-        style={{
-          background: 'transparent',
-          border: 'none',
-          color: 'black',
-          textDecoration: 'underline',
-          cursor: 'pointer',
-          fontSize: '0.9rem',
-          marginTop: '1rem'
-        }}
-      >
-        🔙 Torna al login
-      </button>*/}
+     
     </form>
   );
 };

@@ -1,6 +1,8 @@
 import React, { useState, useEffect , useRef } from 'react';
 import SearchBar from './SearchBar';
 import MovieList from './MovieList';
+import UserMenu from './UserMenu';
+
 
 function Home() {
   const [search, setSearch] = useState('');
@@ -175,29 +177,50 @@ function Home() {
   
   
   
-  const handleShowProfile = () => {
+  const handleShowProfile = async() => {
     setLoadingProfile(true);
-    
-    fetch('http://localhost:8080/film/noleggiati', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: userEmail,  // Usa l'email dell'utente che è loggato
-      }),
-    })
-      .then(response => response.json())
-      .then(data => {
-        setRentedMovies(data);
-        setLoadingProfile(false);
-        setShowProfile(true);
-      })
-      .catch(error => {
-        console.error('Errore nel caricamento del profilo:', error);
-        setLoadingProfile(false);
-        alert('Errore nel caricamento dei film noleggiati.');
+    try {
+      const [rentedRes, expiredRes] = await Promise.all([
+        fetch('http://localhost:8080/film/noleggiati', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: userEmail }),
+        }),
+        fetch('http://localhost:8080/film/scaduti', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: userEmail }),
+        }),
+      ]);
+  
+      const rentedData = await rentedRes.json();
+      const expiredData = await expiredRes.json();
+  
+      console.log("Rented Data:", rentedData); // Verifica i dati dei film noleggiati
+      console.log("Expired Data:", expiredData); // Verifica i dati dei film scaduti
+  
+      const enrichedRented = rentedData.map(movie => {
+        // Logga l'ID del film noleggiato per il debug
+        console.log('Checking movie:', movie.titolo, movie.idfilm);
+  
+        // Controlla se il film è scaduto confrontando movie.idfilm con expired.film_id
+        const scaduto = expiredData.some(expired => expired.film_id === movie.idfilm);
+        console.log(`Film "${movie.titolo}" scaduto:`, scaduto);
+  
+        return {
+          ...movie,
+          scaduto: scaduto, // Imposta il valore di "scaduto" correttamente
+        };
       });
+  
+      setRentedMovies(enrichedRented);
+      setShowProfile(true);
+    } catch (error) {
+      console.error('Errore nel caricamento del profilo:', error);
+      alert('Errore nel caricamento dei film noleggiati.');
+    } finally {
+      setLoadingProfile(false);
+    }
   };
 
   const removeOneInstance = (list, target) => {
@@ -250,85 +273,50 @@ function Home() {
 
 
   return (
+
     <div style={{
-      backgroundColor: '#2D4275',
+      backgroundColor: '#053d69',
       minHeight: '100vh',
       color: 'var(--text-light)',
       padding: '2rem',
       fontFamily: 'Arial, sans-serif'
     }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1 style={{ fontSize: '1.2rem', color: 'white', margin: 0 }}>
-        Welcome to Videoteca{userEmail ? ` ${userEmail.split('@')[0]}!`: '!'}
+      
+       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' ,fontStyle:'italic'}}>
+        <h1 style={{ fontSize: '1.4rem', color: 'white'}}>
+        Welcome{userEmail?`,${userEmail.split('@')[0]}!`: '!'}
         </h1>
+        <UserMenu
+    onShowProfile={handleShowProfile}
+    onLogout={handleLogout}
+    onShowCart={() => setShowCart(true)}
+    cartCount={cart.length}
+    expiredCount={expiredRentals.length}
+  />
 
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+    
+      </div> 
 
-        <button 
-            onClick={handleShowProfile}
-            style={{
-              backgroundColor: ' #00bcd4',
-              color: 'white',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '0.5rem 1rem',
-              cursor: 'pointer',
-              fontWeight: 'bold',
 
-              position: 'relative'
-            }}>
-           👤 Profilo
-           {expiredRentals.length > 0 && (
-    <span style={{
-      position: 'absolute',
-      top: '-5px',
-      right: '-10px',
-      backgroundColor: '#E61022',
-      color: 'white',
-      borderRadius: '50%',
-      padding: '0.2rem 0.5rem',
-      fontSize: '0.8rem',
-      fontWeight: 'bold',
-      lineHeight: 1
-    }}>
-      {expiredRentals.length}
-    </span>
-  )}
-          </button>
-          <button onClick={handleLogout}
-            style={{
-              backgroundColor: '#E61022',
-              color: 'white',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '0.5rem 1rem',
-              cursor: 'pointer',
-              fontWeight: 'bold'
-            }}>
-            🔓 Logout
-          </button> 
-          <button
-            onClick={() => setShowCart(true)}
-            style={{
-              backgroundColor: '#FFD700',
-              color: '#2D4275',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '0.5rem 1rem',
-              cursor: 'pointer',
-              fontWeight: 'bold'
-            }}>
-            🛒 Carrello ({cart.length})
-          </button>
-        </div>
-      </div>
+<div style={{
+  display: 'flex',
+  alignItems: 'center',
+  marginTop: '1.5rem',
+  marginBottom: '1rem',
+  gap: '1rem',
+  flexWrap: 'nowrap'
+}}>
 
-      <SearchBar search={search} setSearch={setSearch} />
-      <MovieList
-        movies={filteredMovies}
-        onRent={handleRent}
-        cart={cart}
-      />
+  <SearchBar search={search} setSearch={setSearch} />
+
+</div>
+
+<MovieList
+  movies={filteredMovies}
+  onRent={handleRent}
+  cart={cart}
+/>
+
 
       {/* Carrello */}
       {showCart && (

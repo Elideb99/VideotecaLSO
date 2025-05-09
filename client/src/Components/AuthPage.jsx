@@ -11,7 +11,7 @@ function AuthPage() {
   return (
     <div
       style={{
-        backgroundColor: '#053d69',
+        backgroundColor: ' #053d69',
         minHeight: '100vh',
         paddingTop: '4rem',
         fontFamily: 'Arial',
@@ -62,13 +62,14 @@ function AuthPage() {
 
 // Stile base pulsanti
 const btn = {
-  backgroundColor: '#D3DCFB',
-  color: '#0c2d6b', // ✅ sempre nero
+  backgroundColor: ' #D3DCFB', //azzurrino
+  color: ' #0c2d6b', // ✅ sempre nero
   border: 'none',
   padding: '0.5rem 1rem',
   margin: '0 0.5rem',
   cursor: 'pointer',
-  borderRadius: '6px'
+  borderRadius: '6px',
+  
 };
 
 // Stile pulsante LOGIN attivo (rosso)
@@ -84,7 +85,8 @@ const registerBtnActive = {
   ...btn,
   backgroundColor: '#e61022', // blu per registrati attivo
   color: 'white', // ✅ testo sempre nero anche quando attivo
-  fontWeight: 'bold'
+  fontWeight: 'bold',
+
 };
 
 export default AuthPage;

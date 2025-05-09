@@ -136,6 +136,7 @@ function AuthForm({ type, onPasswordReset }) {
   <button
     type="submit"
     style={{
+      //azzurro
       backgroundColor: '#2873ad',
       color: 'white',
       fontWeight: 'bold',
@@ -170,7 +171,8 @@ const formStyle = {
   boxShadow: '0 4px 10px rgba(0, 0, 0, 0.5)',
   display: 'flex',
   flexDirection: 'column',
-  alignItems: 'center'
+  alignItems: 'center',
+  
 };
 
 const linkStyle = {
@@ -178,7 +180,7 @@ const linkStyle = {
   color: '#0c2d6b',
   textDecoration: 'underline',
   marginBottom: '1rem',
-  marginTop: '-0.5rem',
+  marginTop: '-0.1rem',
   cursor: 'pointer'
 };
   
