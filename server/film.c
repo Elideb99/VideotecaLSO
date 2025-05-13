@@ -5,6 +5,8 @@
 #include "cJSON.h"
 #include "film.h"
 #include <time.h>
+#include <stdlib.h>
+
 
 char* list_film_noleggiati_non_restituiti(const char* email) {
     if (!email || strlen(email) == 0)
@@ -128,7 +130,6 @@ if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mys
     return -6;
 }
 int copie_prestito_attive = atoi(row[0]);
-mysql_free_result(res);
 
 int copie_prenotate_altri = atoi(row[0]);
 mysql_free_result(res);

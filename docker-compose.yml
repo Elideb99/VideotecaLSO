@@ -1,0 +1,36 @@
+
+services:
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: server-c
+    ports:
+      - "8080:8080"
+    depends_on:
+      - mysql
+
+  client:
+    working_dir: /app
+    image: node:18
+    container_name: client-app
+    volumes:
+      - ./client:/app
+    ports:
+      - "3000:3000"
+    command: sh -c "npm install && npm start"
+
+  mysql:
+    image: mysql:8
+    container_name: mysql-db
+    environment:
+      MYSQL_ROOT_PASSWORD: passwordmysql2022!
+      MYSQL_DATABASE: videoteca_db
+      
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  mysql_data:
