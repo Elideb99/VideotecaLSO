@@ -28,6 +28,7 @@ function Home() {
     if (savedEmail) {
       setUserEmail(savedEmail);
   
+      
       const savedCart = localStorage.getItem(`cart_${savedEmail}`);
       const savedRented = localStorage.getItem(`rented_${savedEmail}`);
       
@@ -63,11 +64,10 @@ function Home() {
             .then(response => response.json())
             .then(data => {
               if (Array.isArray(data) && data.length > 0) {
-                //const titoliScaduti = data.map(film => film.titolo).join(', ');
-             // alert(`📢 Hai dei film scaduti: ${titoliScaduti}`);
+            
              setExpiredRentals(data);
               }else {
-                setExpiredRentals([]); // nessuno scaduto
+                setExpiredRentals([]); 
               }
             })
             .catch(error => {
@@ -251,8 +251,6 @@ function Home() {
     .then(data => {
       if (data.message === "Film restituito con successo.") {
         alert(`✅ Film "${movie.titolo}" restituito con successo!`);
-        // Rimuovi dalla lista dei noleggiati e aggiorna le copie disponibili
-       // setRentedMovies(rentedMovies.filter(m => m.idfilm !== movie.idfilm));
        setRentedMovies(removeOneInstance(rentedMovies, movie));
 
        fetch('http://localhost:8080/film/all')

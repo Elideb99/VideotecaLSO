@@ -75,6 +75,7 @@ int noleggia_film(const char* email, int idfilm, int max_per_film) {
     MYSQL* conn = connect_to_database();
     if (!conn) return -1;
 
+    
     MYSQL_RES* res;
     MYSQL_ROW row;
     char query[512];

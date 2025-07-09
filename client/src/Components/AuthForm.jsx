@@ -161,8 +161,8 @@ function AuthForm({ type, onPasswordReset }) {
     width: '100%'
   };
 
-  // Stili separati per pulizia
-const formStyle = {
+
+  const formStyle = {
   backgroundColor: '#D3DCFB',
   padding: '2rem',
   borderRadius: '12px',
