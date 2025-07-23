@@ -19,7 +19,7 @@ int reset_password(const char* email, const char* nuova_password) {
     mysql_real_escape_string(conn, password_escaped, nuova_password, strlen(nuova_password));
 
     // Verifica se l'email esiste
-    char query[512];
+    char query[600];
     snprintf(query, sizeof(query),
              "SELECT idutente FROM utente WHERE email = '%s'", email_escaped);
 

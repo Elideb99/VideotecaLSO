@@ -4,10 +4,11 @@
 #include <string.h>
 #include <unistd.h>
 #include <errno.h>
+#include <pthread.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-#include <mysql/mysql.h>
+#include <mysql.h>
 #include "cJSON.h"
 #include "db.h"
 #include "utente.h"
@@ -17,6 +18,7 @@
 #define INVALID_SOCKET -1
 #define closesocket close
 
+/* è un server http multithread in C che accetta richieste su diverse rotte e risponde in JSON*/
 void send_json_response(SOCKET clientSocket, const char* status, const char* messageJson) {
     char response[1024];
     int contentLength = strlen(messageJson);
@@ -34,104 +36,68 @@ void send_json_response(SOCKET clientSocket, const char* status, const char* mes
     send(clientSocket, response, strlen(response), 0);
 }
 
-int main() {
-    SOCKET serverSocket, clientSocket;
-    struct sockaddr_in server, client;
+void* handle_client(void* arg) {
+    SOCKET clientSocket = *((SOCKET*)arg);
+    free(arg);
     char buffer[8192];
-    socklen_t clientSize;
 
-    serverSocket = socket(AF_INET, SOCK_STREAM, 0);
-    if (serverSocket == INVALID_SOCKET) {
-        perror("Errore nella creazione del socket");
-        exit(EXIT_FAILURE);
+    int received = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
+    if (received <= 0) {
+        closesocket(clientSocket);
+        pthread_exit(NULL);
     }
 
-    int opt = 1;
-    setsockopt(serverSocket, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    buffer[received] = '\0';
+    printf("\nRichiesta:\n%s\n", buffer);
 
-    server.sin_family = AF_INET;
-    server.sin_addr.s_addr = INADDR_ANY;
-    server.sin_port = htons(8080);
-
-    if (bind(serverSocket, (struct sockaddr*)&server, sizeof(server)) < 0) {
-        perror("Errore nella bind");
-        close(serverSocket);
-        exit(EXIT_FAILURE);
+    if (strstr(buffer, "OPTIONS") == buffer) {
+        const char* corsResponse =
+            "HTTP/1.1 204 No Content\r\n"
+            "Access-Control-Allow-Origin: *\r\n"
+            "Access-Control-Allow-Methods: PUT, POST, GET, OPTIONS\r\n"
+            "Access-Control-Allow-Headers: Content-Type\r\n"
+            "Content-Length: 0\r\n\r\n";
+        send(clientSocket, corsResponse, strlen(corsResponse), 0);
+        closesocket(clientSocket);
+        pthread_exit(NULL);
     }
 
-    if (listen(serverSocket, 5) < 0) {
-        perror("Errore nella listen");
-        close(serverSocket);
-        exit(EXIT_FAILURE);
+    char* route = strstr(buffer, "PUT /utente/add") ? "register" :
+                  strstr(buffer, "POST /utente/login") ? "login" :
+                  strstr(buffer, "POST /utente/esiste") ? "exists" :
+                  strstr(buffer, "GET /film/all") ? "list" :
+                  strstr(buffer, "POST /film/add") ? "addfilm" :
+                  strstr(buffer, "POST /film/noleggiati") ? "listnoleggiati" :
+                  strstr(buffer, "POST /film/noleggia") ? "noleggiafilm" :
+                  strstr(buffer, "POST /utente/reset_password") ? "resetpwd" :
+                  strstr(buffer, "POST /film/scaduti") ? "scadutifilm" :
+                  strstr(buffer, "POST /film/restituisci") ? "restituiscifilm" : NULL;
+
+    if (route && strcmp(route, "list") == 0) {
+        char* film_list_json = list_all_films();
+        send_json_response(clientSocket, "200 OK", film_list_json);
+        free(film_list_json);
+        closesocket(clientSocket);
+        pthread_exit(NULL);
     }
 
-    printf("Server C in ascolto su http://localhost:8080\n");
+    char* body = strstr(buffer, "\r\n\r\n");
+    if (!body) {
+        send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Corpo della richiesta mancante.\"}");
+        closesocket(clientSocket);
+        pthread_exit(NULL);
+    }
 
-    while (1) {
-        clientSize = sizeof(client);
-        clientSocket = accept(serverSocket, (struct sockaddr*)&client, &clientSize);
-        if (clientSocket < 0) {
-            perror("Errore nella accept");
-            continue;
-        }
+    body += 4;
+    cJSON* json = cJSON_Parse(body);
+    if (!json) {
+        send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"JSON non valido.\"}");
+        closesocket(clientSocket);
+        pthread_exit(NULL);
+    }
 
-        int received = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
-        if (received <= 0) {
-            closesocket(clientSocket);
-            continue;
-        }
 
-        buffer[received] = '\0';
-        printf("\nRichiesta:\n%s\n", buffer);
-
-        if (strstr(buffer, "OPTIONS") == buffer) {
-            const char* corsResponse =
-                "HTTP/1.1 204 No Content\r\n"
-                "Access-Control-Allow-Origin: *\r\n"
-                "Access-Control-Allow-Methods: PUT, POST, GET, OPTIONS\r\n"
-                "Access-Control-Allow-Headers: Content-Type\r\n"
-                "Content-Length: 0\r\n\r\n";
-            send(clientSocket, corsResponse, strlen(corsResponse), 0);
-            closesocket(clientSocket);
-            continue;
-        }
-
-        char* route = strstr(buffer, "PUT /utente/add") ? "register" :
-                      strstr(buffer, "POST /utente/login") ? "login" :
-                      strstr(buffer, "POST /utente/esiste") ? "exists" :
-                      strstr(buffer, "GET /film/all") ? "list" :
-                      strstr(buffer, "POST /film/add") ? "addfilm" :
-                      strstr(buffer, "POST /film/noleggiati") ? "listnoleggiati" :
-                      strstr(buffer, "POST /film/noleggia") ? "noleggiafilm" :
-                      strstr(buffer, "POST /utente/reset_password") ? "resetpwd" :
-                      strstr(buffer, "POST /film/scaduti") ? "scadutifilm" : 
-                      strstr(buffer, "POST /film/restituisci") ? "restituiscifilm": NULL;
-
-        if (route && strcmp(route, "list") == 0) {
-            char* film_list_json = list_all_films();
-            send_json_response(clientSocket, "200 OK", film_list_json);
-            free(film_list_json);
-            closesocket(clientSocket);
-            continue;
-        }
-
-        char* body = strstr(buffer, "\r\n\r\n");
-        if (!body) {
-            send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Corpo della richiesta mancante.\"}");
-            closesocket(clientSocket);
-            continue;
-        }
-
-        body += 4;
-        cJSON* json = cJSON_Parse(body);
-        if (!json) {
-            send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"JSON non valido.\"}");
-            closesocket(clientSocket);
-            continue;
-        }
-
-        // ROUTE HANDLING
-        if (strcmp(route, "register") == 0) {
+    if (strcmp(route, "register") == 0) {
             const cJSON* nome = cJSON_GetObjectItem(json, "nome");
             const cJSON* cognome = cJSON_GetObjectItem(json, "cognome");
             const cJSON* email = cJSON_GetObjectItem(json, "email");
@@ -222,38 +188,47 @@ int main() {
                 send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"Email mancante.\"}");
             }
         }
-        else if (strcmp(route, "noleggiafilm") == 0) {
-            const cJSON* email = cJSON_GetObjectItem(json, "email");
-            const cJSON* idfilm = cJSON_GetObjectItem(json, "film_id");
+       else if (strcmp(route, "noleggiafilm") == 0) {
+    const cJSON* email = cJSON_GetObjectItem(json, "email");
+    const cJSON* idfilm = cJSON_GetObjectItem(json, "film_id");
+    const cJSON* quantita_json = cJSON_GetObjectItem(json, "quantita");
 
-            if (email && idfilm) {
-                int result = noleggia_film(email->valuestring, idfilm->valueint, 2);
-
-                switch(result) {
-                    case 1:
-                        send_json_response(clientSocket, "200 OK", "{\"success\":true, \"message\":\"Noleggio effettuato con successo!\"}");
-                        break;
-                    case -3:
-                        send_json_response(clientSocket, "404 Not Found", "{\"success\":false, \"message\":\"Utente non trovato.\"}");
-                        break;
-                    case -5:
-                        send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Nessuna copia disponibile.\"}");
-                        break;
-                    case -7:
-                        send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Hai raggiunto il numero massimo di copie per questo film.\"}");
-                        break;
-                    case -13:
-                        send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Siamo spiacenti, il film è già stato noleggiato da un altro utente.\"}");
-                        break;
-                        
-                    default:
-                        send_json_response(clientSocket, "500 Internal Server Error", "{\"success\":false, \"message\":\"Errore durante il noleggio.\"}");
-                        break;
-                }
-            } else {
-                send_json_response(clientSocket, "400 Bad Request", "{\"success\":false, \"message\":\"Campi mancanti nel JSON.\"}");
-            }
+    if (email && idfilm) {
+        int quantita = 1; // default
+        if (quantita_json && quantita_json->type == cJSON_Number && quantita_json->valueint > 0) {
+            quantita = quantita_json->valueint;
         }
+
+        int max_per_film = 3; 
+        int result = noleggia_film(email->valuestring, idfilm->valueint, max_per_film, quantita);
+
+        switch (result) {
+            case 1:
+                send_json_response(clientSocket, "200 OK", "{\"success\":true, \"message\":\"Noleggio effettuato con successo!\"}");
+                break;
+            case -3:
+                send_json_response(clientSocket, "404 Not Found", "{\"success\":false, \"message\":\"Utente non trovato.\"}");
+                break;
+            case -5:
+                send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Nessuna copia disponibile.\"}");
+                break;
+            case -7:
+                send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Hai raggiunto il numero massimo di copie per questo film.\"}");
+                break;
+            case -12:
+                send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Hai raggiunto il numero massimo di film diversi noleggiati.\"}");
+                break;
+            case -11:
+                send_json_response(clientSocket, "500 Internal Server Error", "{\"success\":false, \"message\":\"Errore nel conteggio dei film noleggiati.\"}");
+                break;
+            default:
+                send_json_response(clientSocket, "500 Internal Server Error", "{\"success\":false, \"message\":\"Errore durante il noleggio.\"}");
+                break;
+        }
+    } else {
+        send_json_response(clientSocket, "400 Bad Request", "{\"success\":false, \"message\":\"Campi mancanti nel JSON.\"}");
+    }
+}
         else if (strcmp(route, "scadutifilm") == 0) {
             const cJSON* email = cJSON_GetObjectItem(json, "email");
             if (email) {
@@ -286,10 +261,63 @@ int main() {
             }
         }
 
-        cJSON_Delete(json);
-        closesocket(clientSocket);
+    cJSON_Delete(json);
+    closesocket(clientSocket);
+    pthread_exit(NULL);
+}
+
+int main() {
+    SOCKET serverSocket, *clientSocket;
+    struct sockaddr_in server, client;
+    socklen_t clientSize;
+
+    serverSocket = socket(AF_INET, SOCK_STREAM, 0); 
+    if (serverSocket == INVALID_SOCKET) {
+        perror("Errore nella creazione del socket");
+        exit(EXIT_FAILURE);
+    }
+
+    int opt = 1;
+    setsockopt(serverSocket, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+
+    server.sin_family = AF_INET;
+    server.sin_addr.s_addr = INADDR_ANY;
+    server.sin_port = htons(8080);
+
+    if (bind(serverSocket, (struct sockaddr*)&server, sizeof(server)) < 0) {
+        perror("Errore nella bind");
+        close(serverSocket);
+        exit(EXIT_FAILURE);
+    }
+
+    if (listen(serverSocket, 5) < 0) {
+        perror("Errore nella listen");
+        close(serverSocket);
+        exit(EXIT_FAILURE);
+    }
+
+    printf("Server C multithread in ascolto su http://localhost:8080\n");
+
+    while (1) {
+        clientSize = sizeof(client);
+        clientSocket = malloc(sizeof(SOCKET));
+        *clientSocket = accept(serverSocket, (struct sockaddr*)&client, &clientSize);
+        if (*clientSocket < 0) {
+            perror("Errore nella accept");
+            free(clientSocket);
+            continue;
+        }
+
+        pthread_t thread_id;
+        if (pthread_create(&thread_id, NULL, handle_client, (void*)clientSocket) != 0) {
+            perror("Errore nella creazione del thread");
+            free(clientSocket);
+        } else {
+            pthread_detach(thread_id);
+        }
     }
 
     closesocket(serverSocket);
     return 0;
 }
+

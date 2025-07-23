@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect , useRef } from 'react';
 import SearchBar from './SearchBar';
 import MovieList from './MovieList';
@@ -17,33 +18,21 @@ function Home() {
   const hasFetchedExpired=useRef(false);
   const [expiredRentals, setExpiredRentals] = useState([]);
 
-
-
-  const filteredMovies = availableMovies.filter((movie) =>
-    movie.titolo.toLowerCase().includes(search.toLowerCase())
-  );
-
+  
   useEffect(() => {
     const savedEmail = localStorage.getItem('userEmail');
     if (savedEmail) {
       setUserEmail(savedEmail);
   
-      
       const savedCart = localStorage.getItem(`cart_${savedEmail}`);
       const savedRented = localStorage.getItem(`rented_${savedEmail}`);
-      
-      if (savedCart) setCart(JSON.parse(savedCart));
-      else setCart([]);
-  
-      if (savedRented) setRentedMovies(JSON.parse(savedRented));
-      else setRentedMovies([]);
-    }
-  
-    const savedCartNoEmail = localStorage.getItem(`cart_${savedEmail}`);
-    const savedRentedNoEmail = localStorage.getItem('rentedMovies');
-    
-    if (!savedEmail && savedCartNoEmail) setCart(JSON.parse(savedCartNoEmail));
-    if (!savedEmail && savedRentedNoEmail) setRentedMovies(JSON.parse(savedRentedNoEmail));
+      setCart(savedCart ? JSON.parse(savedCart) : []);
+    setRentedMovies(savedRented ? JSON.parse(savedRented) : []);
+  } else {
+    // Se non c'è email salvata, carica dati generici o vuoti
+    setCart([]);
+    setRentedMovies([]);
+  }
   
     // Recupero dei film disponibili
     fetch('http://localhost:8080/film/all')
@@ -64,10 +53,10 @@ function Home() {
             .then(response => response.json())
             .then(data => {
               if (Array.isArray(data) && data.length > 0) {
-            
+        
              setExpiredRentals(data);
               }else {
-                setExpiredRentals([]); 
+                setExpiredRentals([]); // nessuno scaduto
               }
             })
             .catch(error => {
@@ -79,6 +68,13 @@ function Home() {
 
   }, []);
 
+  const filteredMovies = Array.isArray(availableMovies)
+  ? availableMovies.filter((movie) =>
+      movie.titolo.toLowerCase().includes(search.toLowerCase())
+    )
+  : [];
+  
+
   // Salvataggio dello stato del carrello
   useEffect(() => {
     if (userEmail) {
@@ -87,10 +83,11 @@ function Home() {
   }, [cart, userEmail]);
   
   useEffect(() => {
-    localStorage.setItem('rentedMovies', JSON.stringify(rentedMovies));
-  }, [rentedMovies]);
-
-
+     if (userEmail) {
+    localStorage.setItem(`rented_${userEmail}`, JSON.stringify(rentedMovies));
+  }
+}, [rentedMovies, userEmail]);
+  
   // Logout
   const handleLogout = () => {
     const conferma = window.confirm('Sei sicuro di voler effettuare il logout?');
@@ -108,74 +105,66 @@ function Home() {
   };
 
  
-  const handleRent = (movie) => {
-    const isAlreadyInCart = cart.some(m => m.titolo === movie.titolo && m.regista === movie.regista);
-    if (isAlreadyInCart) {
-      alert("🎬 Questo film è già nel carrello.");
+const handleRent = (movie) => {
+  const existing = cart.find(m => m.idfilm === movie.idfilm);
+  
+  if (existing) {
+    if (existing.quantita >= 2) {
+      alert("⚠️ Hai già aggiunto 2 copie di questo film al carrello.");
       return;
     }
-    setCart([...cart, movie]);
-   
-  };
-  
 
-  const handleCheckout = async () => {
-    if (cart.length === 0) {
-      alert('Il carrello è vuoto.');
-      return;
-    }
+    setCart(cart.map(m => m.idfilm === movie.idfilm ? { ...m, quantita: m.quantita + 1 } : m));
+  } else {
+    setCart([...cart, { ...movie, quantita: 1 }]);
+  }
+};
+
   
-    const conferma = window.confirm('Sei sicuro di voler noleggiare questi film?');
-    if (!conferma) return;
-  
-    for (const movie of cart) {
-      try {
-        const response = await fetch('http://localhost:8080/film/noleggia', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            email: userEmail,
-            film_id: movie.idfilm,
-          }),
-        });
-  
-        const data = await response.json();
-  
-        if (!data.success) {
-          if (data.message === "Siamo spiacenti, il film è già stato noleggiato da un altro utente.") {
-            // Se il film è già noleggiato, resetta il carrello
-            setCart([]);
-            alert('❌ Il film è già stato noleggiato da un altro utente. Il carrello è stato svuotato.');
-          } else {
-            alert(`Errore: ${data.message}`);
-          }
-        } else {
-          alert(`🎬 ${movie.titolo} noleggiato con successo!`);
-        }
-  
-        // Rimuovi il film dal carrello, indipendentemente dal successo del noleggio
-        setCart(prevCart => prevCart.filter(m => m.idfilm !== movie.idfilm));
-  
-        // Aggiorna i film disponibili
-        const filmsRes = await fetch('http://localhost:8080/film/all');
-        const filmsData = await filmsRes.json();
-        setAvailableMovies(filmsData);
-  
-      } catch (error) {
-        alert('Errore nel processo di noleggio. Riprova più tardi.');
-        console.error('Errore durante il noleggio:', error);
-  
-        // Rimuovi il film dal carrello in caso di errore
-        setCart(prevCart => prevCart.filter(m => m.idfilm !== movie.idfilm));
-        
-        return;
+const handleCheckout = async () => {
+  if (cart.length === 0) {
+    alert('Il carrello è vuoto.');
+    return;
+  }
+
+  const conferma = window.confirm('Sei sicuro di voler noleggiare questi film?');
+  if (!conferma) return;
+
+  for (const movie of cart) {
+    try {
+      const response = await fetch('http://localhost:8080/film/noleggia_multiple', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: userEmail,
+          film_id: movie.idfilm,
+          quantita: movie.quantita
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!data.success) {
+        alert(`❌ Errore: ${data.message || 'Noleggio fallito'}`);
+      } else {
+        alert(`🎬 ${movie.titolo} noleggiato con successo! (${movie.quantita} copie)`);
       }
+
+      setCart(prevCart => prevCart.filter(m => m.idfilm !== movie.idfilm));
+
+      const filmsRes = await fetch('http://localhost:8080/film/all');
+      const filmsData = await filmsRes.json();
+      setAvailableMovies(filmsData);
+
+    } catch (error) {
+      console.error('Errore durante il noleggio:', error);
+      alert('Errore nel processo di noleggio. Riprova più tardi.');
     }
-  };
-  
-  
+  }
+};
+
   
   const handleShowProfile = async() => {
     setLoadingProfile(true);
@@ -199,19 +188,10 @@ function Home() {
       console.log("Rented Data:", rentedData); // Verifica i dati dei film noleggiati
       console.log("Expired Data:", expiredData); // Verifica i dati dei film scaduti
   
-      const enrichedRented = rentedData.map(movie => {
-        // Logga l'ID del film noleggiato per il debug
-        console.log('Checking movie:', movie.titolo, movie.idfilm);
-  
-        // Controlla se il film è scaduto confrontando movie.idfilm con expired.film_id
-        const scaduto = expiredData.some(expired => expired.film_id === movie.idfilm);
-        console.log(`Film "${movie.titolo}" scaduto:`, scaduto);
-  
-        return {
-          ...movie,
-          scaduto: scaduto, // Imposta il valore di "scaduto" correttamente
-        };
-      });
+    const enrichedRented = rentedData.map(movie => {
+  const scaduto = expiredData.some(expired => expired.film_id === movie.idfilm);
+  return { ...movie, scaduto };
+});
   
       setRentedMovies(enrichedRented);
       setShowProfile(true);
@@ -222,7 +202,6 @@ function Home() {
       setLoadingProfile(false);
     }
   };
-
   const removeOneInstance = (list, target) => {
     const index = list.findIndex(m => m.idfilm === target.idfilm);
     if (index !== -1) {
@@ -234,41 +213,38 @@ function Home() {
   };
   
   
- 
-  // Restituzione di un film
-  const handleReturn = (movie) => {
-    fetch('http://localhost:8080/film/restituiscifilm', {
+  
+const handleReturn = async (movie) => {
+  try {
+    const response = await fetch('http://localhost:8080/film/restituiscifilm', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         email: userEmail,
         film_id: movie.idfilm,
       }),
-    })
-    .then(response => response.json())
-    .then(data => {
-      if (data.message === "Film restituito con successo.") {
-        alert(`✅ Film "${movie.titolo}" restituito con successo!`);
-       setRentedMovies(removeOneInstance(rentedMovies, movie));
-
-       fetch('http://localhost:8080/film/all')
-       .then(response => response.json())
-       .then(data => {
-         setAvailableMovies(data);
-       })
-      } else {
-        alert(`❌ Errore: ${data.message}`);
-      }
-    })
-    .catch(error => {
-      console.error('Errore durante la restituzione:', error);
-      alert('Errore nella restituzione del film. Riprova più tardi.');
     });
-  };
-  
 
+    const data = await response.json();
+
+    if (data.message === "Film restituito con successo.") {
+      alert(`✅ Film "${movie.titolo}" restituito con successo!`);
+
+// Dopo la risposta, aggiorna i dati noleggiati (rinfresca il profilo)
+      await handleShowProfile();
+      // Aggiorna film disponibili
+      const filmsRes = await fetch('http://localhost:8080/film/all');
+      const filmsData = await filmsRes.json();
+      setAvailableMovies(filmsData);
+
+    } else {
+      alert(`❌ Errore: ${data.message}`);
+    }
+  } catch (error) {
+    console.error('Errore durante la restituzione:', error);
+    alert('Errore nella restituzione del film. Riprova più tardi.');
+  }
+};
 
   return (
 
@@ -315,8 +291,7 @@ function Home() {
   cart={cart}
 />
 
-
-      {/* Carrello */}
+{/* Carrello */}
       {showCart && (
         <div style={{
           position: 'fixed',
@@ -348,35 +323,91 @@ function Home() {
             <ul style={{ padding: 0, margin: 0, listStyleType: 'none' }}>
         {cart.map((movie, index) => (
           <li key={index} style={{
-            backgroundColor: '#f0f4ff',
-            padding: '1rem',
-            borderRadius: '10px',
-            marginBottom: '1rem',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            boxShadow: '0 2px 6px rgba(0, 0, 0, 0.39)'
-          }}>
-            <div>
-              <div style={{ fontWeight: 'bold', fontSize: '1.1rem' }}>
-                {movie.titolo}
-              </div>
-              <div style={{ fontSize: '0.9rem', color: '#555' }}>
-                {movie.genere} | {movie.regista}
-              </div>
-            </div>
-            <button onClick={() => handleRemoveFromCart(movie)}
-              style={{
-                backgroundColor: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '1.4rem',
-                color: '#E61022',
-                marginLeft: '0.5rem'
-              }}>
-              🗑️
-            </button>
-          </li>
+  backgroundColor: '#f0f4ff',
+  padding: '1rem',
+  borderRadius: '10px',
+  marginBottom: '1rem',
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  boxShadow: '0 2px 6px rgba(0, 0, 0, 0.39)'
+}}>
+  <div>
+    <div style={{ fontWeight: 'bold', fontSize: '1.1rem' }}>
+      {movie.titolo} ({movie.quantita} copie)
+       {movie.scaduto && (
+    <span style={{
+      color: '#e61022',
+      fontSize: '0.85rem',
+      fontWeight: 'bold',
+      marginLeft: '0.5rem'
+    }}>
+      ⏰ Scaduto
+    </span>
+  )}
+    </div>
+    <div style={{ fontSize: '0.9rem', color: '#555' }}>
+      {movie.genere} | {movie.regista}
+    </div>
+  </div>
+
+  <div style={{ display: 'flex', alignItems: 'center' }}>
+    <button onClick={() => {
+      if (movie.quantita > 1) {
+        setCart(cart.map(m =>
+          m.idfilm === movie.idfilm
+            ? { ...m, quantita: m.quantita - 1 }
+            : m
+        ));
+      }
+    }} style={{
+      fontSize: '1.2rem',
+      backgroundColor: '#ccc',
+      border: 'none',
+      borderRadius: '50%',
+      width: '28px',
+      height: '28px',
+      marginRight: '0.4rem',
+      cursor: 'pointer'
+    }}>−</button>
+
+    <span style={{ fontSize: '1rem', marginRight: '0.4rem' }}>
+      {movie.quantita}
+    </span>
+
+    <button onClick={() => {
+      setCart(cart.map(m =>
+        m.idfilm === movie.idfilm
+          ? { ...m, quantita: m.quantita + 1 }
+          : m
+      ));
+    }}  disabled={movie.quantita >= 2}
+    style={{
+      fontSize: '1.2rem',
+      backgroundColor: movie.quantita >= 2 ? '#ccc' : '#ccc',
+      border: 'none',
+      borderRadius: '50%',
+      width: '28px',
+      height: '28px',
+      cursor: movie.quantita >= 2 ? 'not-allowed' : 'pointer',
+      opacity: movie.quantita >= 2 ? 0.5 : 1
+    }}>+</button>
+
+    <button onClick={() => handleRemoveFromCart(movie)}
+      style={{
+        backgroundColor: 'transparent',
+        border: 'none',
+        cursor: 'pointer',
+        fontSize: '1.4rem',
+        color: '#E61022',
+        marginLeft: '0.5rem'
+      }}>
+      🗑
+    </button>
+  </div>
+</li>
+
+
         ))}
       </ul>
 
@@ -487,6 +518,9 @@ function Home() {
           <div style={{ fontSize: '0.9rem', color: '#555' }}>
             {movie.genere} | {movie.regista}
           </div>
+           <p style={{ fontSize: '0.9rem', color: '#333', marginTop: '0.3rem' }}>
+            Copie noleggiate: {movie.copie_noleggiate_utente}
+        </p>
         </div>
         <button
           onClick={() => handleReturn(movie)}
