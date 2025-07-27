@@ -3162,3 +3162,12 @@ CJSON_PUBLIC(void) cJSON_free(void *object)
     global_hooks.deallocate(object);
     object = NULL;
 }
+
+
+/* è il file di implementazione,contiene il codice sorgente vero e proprio delle funzioni
+dichiarate in cJSON.h,va compilato insieme al progetto(ad esempio con gcc) per poter usare la libreria 
+Nel progetto cJSON serve per convertire una stringa JSON in un oggetto C manipolabile
+
+Per accedere ai campi json usiamo: const cjson* email=cjson_getObJectItem(json,"email");
+cioè per ottenere il campo email
+vantaggi->leggera e senza dipendenze esterne e molto semplice da usare*/

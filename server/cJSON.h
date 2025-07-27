@@ -304,3 +304,7 @@ CJSON_PUBLIC(void) cJSON_free(void *object);
 #endif
 
 #endif
+
+/* è il file header e contiene la dichiarazione delle funzioni e delle strutture dati
+usate per manipolare JSON,deve essere incluso nei file .c con #include "c.JSON.h" per usare 
+le funzioni della libreria*/

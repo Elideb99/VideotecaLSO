@@ -41,7 +41,7 @@ void* handle_client(void* arg) {
     free(arg);
     char buffer[8192];
 
-    int received = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
+    int received = recv(clientSocket, buffer, sizeof(buffer) - 1, 0); //riceve i dati http e buffer contiene tutta la richiesta(es. GET/film/all ..)
     if (received <= 0) {
         closesocket(clientSocket);
         pthread_exit(NULL);
@@ -50,7 +50,7 @@ void* handle_client(void* arg) {
     buffer[received] = '\0';
     printf("\nRichiesta:\n%s\n", buffer);
 
-    if (strstr(buffer, "OPTIONS") == buffer) {
+    if (strstr(buffer, "OPTIONS") == buffer) { //se il metodo è options,restituisce intestazioni CORS e chiude
         const char* corsResponse =
             "HTTP/1.1 204 No Content\r\n"
             "Access-Control-Allow-Origin: *\r\n"
@@ -61,7 +61,7 @@ void* handle_client(void* arg) {
         closesocket(clientSocket);
         pthread_exit(NULL);
     }
-
+//fa matching testuale della rotta della stringa http e salva il tipo di richiesta in route
     char* route = strstr(buffer, "PUT /utente/add") ? "register" :
                   strstr(buffer, "POST /utente/login") ? "login" :
                   strstr(buffer, "POST /utente/esiste") ? "exists" :
@@ -73,7 +73,7 @@ void* handle_client(void* arg) {
                   strstr(buffer, "POST /film/scaduti") ? "scadutifilm" :
                   strstr(buffer, "POST /film/restituisci") ? "restituiscifilm" : NULL;
 
-    if (route && strcmp(route, "list") == 0) {
+    if (route && strcmp(route, "list") == 0) { //nessun JSON da parsare
         char* film_list_json = list_all_films();
         send_json_response(clientSocket, "200 OK", film_list_json);
         free(film_list_json);
@@ -89,7 +89,7 @@ void* handle_client(void* arg) {
     }
 
     body += 4;
-    cJSON* json = cJSON_Parse(body);
+    cJSON* json = cJSON_Parse(body); // trova il corpo della richiesta e converte il body in oggetto cJSON
     if (!json) {
         send_json_response(clientSocket, "400 Bad Request", "{\"message\":\"JSON non valido.\"}");
         closesocket(clientSocket);
@@ -210,7 +210,7 @@ void* handle_client(void* arg) {
                 send_json_response(clientSocket, "404 Not Found", "{\"success\":false, \"message\":\"Utente non trovato.\"}");
                 break;
             case -5:
-                send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Nessuna copia disponibile.\"}");
+                send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Le copie sono terminate,probabilmente sono state noleggiate da un altro utente.\"}");
                 break;
             case -7:
                 send_json_response(clientSocket, "409 Conflict", "{\"success\":false, \"message\":\"Hai raggiunto il numero massimo di copie per questo film.\"}");
@@ -262,7 +262,7 @@ void* handle_client(void* arg) {
         }
 
     cJSON_Delete(json);
-    closesocket(clientSocket);
+    closesocket(clientSocket); //chiude la connessione client e termina il thread
     pthread_exit(NULL);
 }
 
@@ -271,25 +271,26 @@ int main() {
     struct sockaddr_in server, client;
     socklen_t clientSize;
 
-    serverSocket = socket(AF_INET, SOCK_STREAM, 0); 
+    serverSocket = socket(AF_INET, SOCK_STREAM, 0); //crea un socket TCP(SOCK_STREAM) per IPv4(AF_INET)
     if (serverSocket == INVALID_SOCKET) {
         perror("Errore nella creazione del socket");
         exit(EXIT_FAILURE);
     }
 
     int opt = 1;
-    setsockopt(serverSocket, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    setsockopt(serverSocket, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)); //verifica che non ci siano errori(INVALID_SOCKET=-1)
 
     server.sin_family = AF_INET;
     server.sin_addr.s_addr = INADDR_ANY;
-    server.sin_port = htons(8080);
+    server.sin_port = htons(8080); //imposta IP e porta(8080) su cui il server ascolta
+    //permette il riuso della porta senza aspettare TIME_WAIT
 
     if (bind(serverSocket, (struct sockaddr*)&server, sizeof(server)) < 0) {
-        perror("Errore nella bind");
+        perror("Errore nella bind"); 
         close(serverSocket);
         exit(EXIT_FAILURE);
     }
-
+//bind: lega socket alla porta, listen: mette il socket in modalità ascolto, 5:backlog massimo(max client in attesa)
     if (listen(serverSocket, 5) < 0) {
         perror("Errore nella listen");
         close(serverSocket);
@@ -299,9 +300,10 @@ int main() {
     printf("Server C multithread in ascolto su http://localhost:8080\n");
 
     while (1) {
-        clientSize = sizeof(client);
-        clientSocket = malloc(sizeof(SOCKET));
-        *clientSocket = accept(serverSocket, (struct sockaddr*)&client, &clientSize);
+        clientSize = sizeof(client); //accetta una connessione
+        clientSocket = malloc(sizeof(SOCKET)); //alloca dinamicamente spazio per il socket client
+        *clientSocket = accept(serverSocket, (struct sockaddr*)&client, &clientSize); 
+        //accetta una connessione in entrata su un socket in ascolto(serverSocket),blocca l'esecuzione finchè un client non si connette,restituisce un nuovo socket oer comunicare con quel client
         if (*clientSocket < 0) {
             perror("Errore nella accept");
             free(clientSocket);
@@ -309,12 +311,15 @@ int main() {
         }
 
         pthread_t thread_id;
-        if (pthread_create(&thread_id, NULL, handle_client, (void*)clientSocket) != 0) {
+        if (pthread_create(&thread_id, NULL, handle_client, (void*)clientSocket) != 0) { //avvia un thread per gestire quel client
             perror("Errore nella creazione del thread");
             free(clientSocket);
         } else {
-            pthread_detach(thread_id);
+            pthread_detach(thread_id); //pthread_detach:rilascia automaticamente risorse del thread al termine
         }
+        //ogni client viene servito da un thread indipendente
+        /* ogni chiamata accept() accetta un cloient socker,crea un thread pthread_create che
+         gestisce indipendentemente quella connessione,più client-> più thread attivi in simultanea*/
     }
 
     closesocket(serverSocket);

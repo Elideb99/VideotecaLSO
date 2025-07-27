@@ -75,17 +75,17 @@ char* list_film_noleggiati_non_restituiti(const char* email) {
 int noleggia_film(const char* email, int idfilm, int max_per_film, int quantita) {
     if (!email || strlen(email) == 0 || idfilm <= 0 || max_per_film <= 0 || quantita <= 0)
         return -10;
-
+ 
     MYSQL* conn = connect_to_database();
     if (!conn) return -1;
-
+ 
     MYSQL_RES* res;
     MYSQL_ROW row;
     char query[512];
     char email_escaped[256];
     mysql_real_escape_string(conn, email_escaped, email, strlen(email));
-
-    // 1. Recupera idutente usando l'email
+ 
+    // 1. Recupera idutente
     snprintf(query, sizeof(query),
         "SELECT idutente FROM utente WHERE email = '%s'", email_escaped);
     if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mysql_fetch_row(res))) {
@@ -95,41 +95,25 @@ int noleggia_film(const char* email, int idfilm, int max_per_film, int quantita)
     }
     int idutente = atoi(row[0]);
     mysql_free_result(res);
-
-    // 2. Verifica se ci sono abbastanza copie disponibili
-    snprintf(query, sizeof(query),
-        "SELECT copie_disponibili FROM film WHERE idfilm = %d", idfilm);
-    if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mysql_fetch_row(res))) {
-        if (res) mysql_free_result(res);
-        mysql_close(conn);
-        return -5;
-    }
-    int copie_disponibili = atoi(row[0]);
-    mysql_free_result(res);
-
-    if (copie_disponibili < quantita) {
-        mysql_close(conn);
-        return -5; // Non abbastanza copie disponibili
-    }
-
-    // 2.1 Verifica numero totale di film diversi in prestito (non restituiti)
+ 
+    // 2. Verifica numero totale di film diversi in prestito (non restituiti)
     snprintf(query, sizeof(query),
         "SELECT COUNT(DISTINCT film_id) FROM prestito WHERE utente_id = %d AND restituito = 0", idutente);
     if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mysql_fetch_row(res))) {
         if (res) mysql_free_result(res);
         mysql_close(conn);
-        return -11; // Errore conteggio film diversi
+        return -11;
     }
     int film_totali_noleggiati = atoi(row[0]);
     mysql_free_result(res);
-
-    int max_film_diversi = 3; // limite film diversi
-    if (film_totali_noleggiati >= max_film_diversi) { //verifica se l'utente ha troppi film diversi già noleggiati
+ 
+    int max_film_diversi = 3;
+    if (film_totali_noleggiati >= max_film_diversi) {
         mysql_close(conn);
-        return -12; // Troppi film diversi già noleggiati
+        return -12;
     }
-
-    // 3. Verifica quante copie dello stesso film ha già preso
+ 
+    // 3. Verifica copie in prestito per lo stesso film
     snprintf(query, sizeof(query),
         "SELECT COUNT(*) FROM prestito WHERE utente_id = %d AND film_id = %d AND restituito = 0", idutente, idfilm);
     if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mysql_fetch_row(res))) {
@@ -139,33 +123,34 @@ int noleggia_film(const char* email, int idfilm, int max_per_film, int quantita)
     }
     int copie_in_prestito = atoi(row[0]);
     mysql_free_result(res);
-
+ 
     if (copie_in_prestito + quantita > max_per_film) {
         mysql_close(conn);
-        return -7; // Superato limite copie per film
+        return -7;
     }
-
-    // 4. Inserisci prestiti multipli (quantita) se è tutto ok
+ 
+    // 4. Aggiorna disponibilità in modo atomico
+    snprintf(query, sizeof(query),
+        "UPDATE film SET copie_disponibili = copie_disponibili - %d, copie_prestito = copie_prestito + %d "
+        "WHERE idfilm = %d AND copie_disponibili >= %d",
+        quantita, quantita, idfilm, quantita);
+ 
+    if (mysql_query(conn, query) || mysql_affected_rows(conn) == 0) {
+        mysql_close(conn);
+        return -5; // Non abbastanza copie disponibili (concorrenti?)
+    }
+ 
+    // 5. Inserisci prestiti multipli
     for (int i = 0; i < quantita; ++i) {
         snprintf(query, sizeof(query),
-            "INSERT INTO prestito (utente_id, film_id, data_prestito, restituito) VALUES (%d, %d, CURDATE(), 0)",
-            idutente, idfilm);
+            "INSERT INTO prestito (utente_id, film_id, data_prestito, restituito) "
+            "VALUES (%d, %d, CURDATE(), 0)", idutente, idfilm);
         if (mysql_query(conn, query)) {
             mysql_close(conn);
             return -8;
         }
     }
-
-
-    // 5. Aggiorna le copie disponibili e totali nel catalogo film
-    snprintf(query, sizeof(query),
-        "UPDATE film SET copie_disponibili = copie_disponibili - %d, copie_totali = copie_totali + %d WHERE idfilm = %d",
-        quantita, quantita, idfilm);
-    if (mysql_query(conn, query)) {
-        mysql_close(conn);
-        return -9;
-    }
-
+ 
     mysql_close(conn);
     return 1; // Successo
 }

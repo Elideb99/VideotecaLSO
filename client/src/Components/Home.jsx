@@ -230,7 +230,6 @@ const handleReturn = async (movie) => {
     if (data.message === "Film restituito con successo.") {
       alert(`✅ Film "${movie.titolo}" restituito con successo!`);
 
-// Dopo la risposta, aggiorna i dati noleggiati (rinfresca il profilo)
       await handleShowProfile();
       // Aggiorna film disponibili
       const filmsRes = await fetch('http://localhost:8080/film/all');
