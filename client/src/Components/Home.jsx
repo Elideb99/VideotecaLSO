@@ -17,7 +17,13 @@ function Home() {
   const [selectedMovies, setSelectedMovies] = useState([]);
   const hasFetchedExpired=useRef(false);
   const [expiredRentals, setExpiredRentals] = useState([]);
+  const [searchResults, setSearchResults] = useState([]);
+  const [isSearching, setIsSearching] = useState(false);
 
+     // Effetto per la ricerca con debounce
+ const handleSearchResults = (results) => {
+  setSearchResults(results);
+};
   
   useEffect(() => {
     const savedEmail = localStorage.getItem('userEmail');
@@ -68,11 +74,9 @@ function Home() {
 
   }, []);
 
-  const filteredMovies = Array.isArray(availableMovies)
-  ? availableMovies.filter((movie) =>
-      movie.titolo.toLowerCase().includes(search.toLowerCase())
-    )
-  : [];
+  const filteredMovies = searchResults.length > 0 ? 
+    searchResults : 
+    (Array.isArray(availableMovies) ? availableMovies : []);
   
 
   // Salvataggio dello stato del carrello
@@ -280,9 +284,12 @@ const handleReturn = async (movie) => {
   flexWrap: 'nowrap'
 }}>
 
-  <SearchBar search={search} setSearch={setSearch} />
+  <SearchBar onSearchResults={handleSearchResults} />
 
-</div>
+      {isSearching && (
+        <span style={{ color: 'white' }}>Ricerca in corso...</span>
+      )}
+    </div>
 
 <MovieList
   movies={filteredMovies}
