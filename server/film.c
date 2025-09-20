@@ -10,19 +10,14 @@
 
 char* search_films(const char* search_term) {
     if (!search_term || strlen(search_term) == 0) {
-        printf("[DEBUG] search_films chiamata con termine vuoto\n");
         return strdup("{\"films\":[]}");
     }
-
-    printf("=== DEBUG INIZIO search_films ===\n");
-    printf("[DEBUG] Termine di ricerca: '%s'\n", search_term);
 
     MYSQL* conn = connect_to_database();
     if (!conn) {
         printf("[ERRORE] Connessione al database fallita!\n");
         return strdup("{\"error\":\"Connessione al database fallita\"}");
     }
-    printf("[DEBUG] Connessione al database riuscita!\n");
 
     MYSQL_RES* res = NULL;
     MYSQL_ROW row;
@@ -43,7 +38,6 @@ char* search_films(const char* search_term) {
         "LIMIT 50",
         search_escaped, search_escaped, search_escaped);
 
-    printf("[DEBUG] Query generata: %s\n", query);
 
     // Eseguo query
     if (mysql_query(conn, query)) {
@@ -54,12 +48,9 @@ char* search_films(const char* search_term) {
 
     res = mysql_store_result(conn);
     if (!res) {
-        printf("[DEBUG] Nessun risultato o errore: %s\n", mysql_error(conn));
         mysql_close(conn);
         return strdup("{\"films\":[]}");
     }
-
-    printf("[DEBUG] Numero risultati trovati: %llu\n", mysql_num_rows(res));
 
     // Costruisco JSON
     cJSON* films_array = cJSON_CreateArray();
@@ -84,8 +75,6 @@ char* search_films(const char* search_term) {
     char* result_json = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
 
-    printf("[DEBUG] JSON restituito: %s\n", result_json);
-    printf("=== DEBUG FINE search_films ===\n");
 
     return result_json;
 }
@@ -142,7 +131,7 @@ char* list_film_noleggiati_non_restituiti(const char* email) {
         cJSON_AddStringToObject(item, "genere", row[2]);
         cJSON_AddStringToObject(item, "regista", row[3]);
         cJSON_AddNumberToObject(item, "copie_noleggiate_utente", atoi(row[4]));
-        cJSON_AddNumberToObject(item, "copie_prestito", atoi(row[5]));
+        cJSON_AddNumberToObject(item, "copie_totali", atoi(row[5]));
         cJSON_AddItemToArray(array, item);
     }
 //crea e restituisce un array JSON con i dettagli
@@ -376,6 +365,7 @@ int restituisci_film(const char* email, int idfilm){
     return 1; // Successo
 }
 
+
 char* controlla_prestiti_scaduti_utente(const char* email) {
     if (!email || strlen(email) == 0)
         return strdup("{\"error\":\"Email non valida\"}");
@@ -389,7 +379,7 @@ char* controlla_prestiti_scaduti_utente(const char* email) {
     char email_escaped[256];
     mysql_real_escape_string(conn, email_escaped, email, strlen(email));
 
-    // 1. Ottieni ID utente tramite l'email
+    // 1. Ottieni ID utente
     snprintf(query, sizeof(query),
              "SELECT idutente FROM utente WHERE email = '%s'", email_escaped);
     if (mysql_query(conn, query) || !(res = mysql_store_result(conn)) || !(row = mysql_fetch_row(res))) {
@@ -402,7 +392,7 @@ char* controlla_prestiti_scaduti_utente(const char* email) {
 
     // 2. Cerca prestiti scaduti e non restituiti
     snprintf(query, sizeof(query),
-             "SELECT f.idfilm, f.titolo, p.data_restituzione,p.idprestito "
+             "SELECT p.idprestito, f.idfilm, f.titolo, p.data_restituzione "
              "FROM prestito p "
              "JOIN film f ON f.idfilm = p.film_id "
              "WHERE p.utente_id = %d AND p.restituito = 0 AND p.data_restituzione < CURDATE()", idutente);
@@ -417,7 +407,7 @@ char* controlla_prestiti_scaduti_utente(const char* email) {
         mysql_close(conn);
         return strdup("{\"error\":\"Nessun risultato\"}");
     }
-//crea json con:idprestito,film_id,titolo e data_restituzione
+
     cJSON* array = cJSON_CreateArray();
     while ((row = mysql_fetch_row(res))) {
         cJSON* item = cJSON_CreateObject();
@@ -425,6 +415,7 @@ char* controlla_prestiti_scaduti_utente(const char* email) {
         cJSON_AddNumberToObject(item, "film_id", atoi(row[1]));
         cJSON_AddStringToObject(item, "titolo", row[2]);
         cJSON_AddStringToObject(item, "data_restituzione", row[3]);
+
         cJSON_AddItemToArray(array, item);
     }
 
