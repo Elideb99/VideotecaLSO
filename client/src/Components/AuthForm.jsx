@@ -56,13 +56,14 @@ function AuthForm({ type, onPasswordReset }) {
           });
   
           console.log("Risposta del server:", res);
-            
-          if (res.data.status === "success") {
-            sessionStorage.setItem("authToken", res.data.token);
+  
+          if (res.data.status === "success" && res.data.message === "Login effettuato con successo!") {
             alert("Login effettuato con successo!");
+            localStorage.setItem('userEmail', email);
             setEmail('');
             setPassword('');
             navigate('/home');
+           
           }
         } catch (err) {
           console.error("Errore durante il login:", err);
