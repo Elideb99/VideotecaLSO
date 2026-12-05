@@ -39,7 +39,6 @@ CREATE TABLE `film` (
 
 LOCK TABLES `film` WRITE;
 /*!40000 ALTER TABLE `film` DISABLE KEYS */;
-INSERT INTO `film` VALUES (7,'passi dell amore','romantico','Sparks',4,1),(8,'dear john','romantico','Sparks',7,3),(9,'Tenet','sci-fi','Nolan',4,4),(10,'Interstellar','sci-fi','Nolan',4,4),(11,'La teoria del tutto','romantico','Marsh',6,2),(12,'Il padrino','thriller','Coppola',4,4);
 /*!40000 ALTER TABLE `film` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -71,7 +70,6 @@ CREATE TABLE `prestito` (
 
 LOCK TABLES `prestito` WRITE;
 /*!40000 ALTER TABLE `prestito` DISABLE KEYS */;
-INSERT INTO `prestito` VALUES (91,2,9,'2025-05-12','2025-05-12',1),(92,2,12,'2025-07-09','2025-07-09',1),(93,2,12,'2025-07-07','2025-07-09',1),(94,2,11,'2025-07-09','2025-07-09',1),(95,2,9,'2025-07-09','2025-07-09',1),(96,2,12,'2025-07-09','2025-07-09',1),(97,2,8,'2025-07-09','2025-07-14',1),(98,2,9,'2025-07-09','2025-07-14',1),(99,2,12,'2025-07-09','2025-07-14',1),(100,2,9,'2025-07-14','2025-07-14',1),(101,2,10,'2025-07-14','2025-07-14',1),(102,2,12,'2025-07-14','2025-07-14',1),(103,2,11,'2025-07-14','2025-07-14',1),(104,2,10,'2025-07-14','2025-07-14',1),(105,2,9,'2025-07-14','2025-07-14',1),(106,2,7,'2025-07-14','2025-07-14',1),(107,1,7,'2025-07-14','2025-07-14',1),(108,2,9,'2025-07-14','2025-07-14',1),(109,2,11,'2025-07-14','2025-07-15',0),(110,2,11,'2025-07-14','2025-07-15',0),(111,2,12,'2025-07-15','2025-07-15',1),(112,2,10,'2025-07-15','2025-07-15',1),(113,2,12,'2025-07-15','2025-07-15',1),(114,2,10,'2025-07-15','2025-07-15',1),(115,2,9,'2025-07-15','2025-07-15',1),(116,2,12,'2025-07-15','2025-07-15',1),(117,2,8,'2025-07-16','2025-07-17',0);
 /*!40000 ALTER TABLE `prestito` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
@@ -116,7 +114,6 @@ CREATE TABLE `utente` (
 
 LOCK TABLES `utente` WRITE;
 /*!40000 ALTER TABLE `utente` DISABLE KEYS */;
-INSERT INTO `utente` VALUES (1,'maria','capasso','mariac@gmail.com','123'),(2,'Elide','Bertolini','bertolinielide@gmail.com','elideb123'),(3,'Angela','Cummaro','angela@gmail.com','123');
 /*!40000 ALTER TABLE `utente` ENABLE KEYS */;
 UNLOCK TABLES;
 
