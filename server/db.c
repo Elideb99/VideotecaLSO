@@ -14,7 +14,7 @@
 MYSQL* connect_to_database() {
     MYSQL *conn = mysql_init(NULL);
     if (!conn) {
-        fprintf(stderr, "mysql_init() failed\\n");
+        fprintf(stderr, "mysql_init() failed\n");
         return NULL;
     }
 
@@ -32,17 +32,17 @@ MYSQL* connect_to_database() {
     if (!user) user = "root";
     if (!database) database = "videoteca_db";
     if (!password || password[0] == '\0') {
-        fprintf(stderr, "DB_PASSWORD environment variable is required\\n");
+        fprintf(stderr, "DB_PASSWORD environment variable is required\n");
         mysql_close(conn);
         return NULL;
     }
 
     if (!mysql_real_connect(conn, host, user, password, database, port, NULL, 0)) {
-        fprintf(stderr, "mysql_real_connect() failed: %s\\n", mysql_error(conn));
+        fprintf(stderr, "mysql_real_connect() failed: %s\n", mysql_error(conn));
         mysql_close(conn);
         return NULL;
     }
 
-    printf("Connessione al database riuscita!\\n");
+    printf("Connessione al database riuscita!\n");
     return conn;
 }
