@@ -1,106 +1,64 @@
-# 🎬 Videoteca - Applicazione Full Stack
+# 🎬 Videoteca – Applicazione full stack
 
-Questo progetto è una **videoteca online** composta da tre componenti principali:
+Applicazione web per la gestione di una videoteca, composta da un frontend React, un backend in C e un database MySQL. I servizi backend e database vengono avviati con Docker Compose.
 
-- 🔧 **Backend (C)** – gestisce utenti, noleggi, e prestiti
-- 🌐 **Frontend (React/Node.js)** – interfaccia utente web
-- 🐬 **Database (MySQL)** – archiviazione dati persistente
+## Tecnologie
 
-Tutti i componenti sono gestiti tramite **Docker Compose**.
+- **Frontend:** React, JavaScript
+- **Backend:** C, API tramite socket TCP
+- **Database:** MySQL
+- **Container:** Docker, Docker Compose
 
----
+## Funzionalità
 
-## 📁 Struttura del progetto
+- Registrazione e autenticazione degli utenti
+- Consultazione e ricerca dei film
+- Gestione dei noleggi e dei prestiti
+- Persistenza dei dati su MySQL
 
-progettolso/
-├── client/ # Applicazione frontend (React)
-├── server/ # Applicazione backend (C)
-│ └── Dockerfile # Dockerfile per compilare ed eseguire il backend
-├── docker-compose.yml
-└── videoteca_dump.sql
+## Struttura
 
+```text
+client/       # applicazione React
+server/       # backend C e Dockerfile
+docker-compose.yml
+videoteca.sql # dump/schema del database
+```
 
----
+## Avvio
 
-## 🚀 Avvio del progetto
+Sono necessari Docker, Docker Compose e Node.js.
 
-Assicurati di avere installato Docker e Docker Compose.
+1. Crea un file `.env` nella root del progetto, partendo da `.env.example`.
+2. Imposta una password MySQL locale sicura nella variabile `MYSQL_ROOT_PASSWORD`.
+3. Avvia backend e database:
 
-### 1. Avvio del backend e database (Docker)
-docker-compose up --build
+```bash
+docker compose up --build
+```
 
-Questo comando avvia:
+4. In un secondo terminale avvia il frontend:
 
--mysql-db: un container MySQL 8 sulla porta 3307
--server-c: il backend sulla porta 8080
-
-### 2. Avvio del client
-
-Il client React viene avviato manualmente (fuori da Docker).
-Vai nella cartella client e lancia:
-
+```bash
 cd client
 npm install
 npm start
+```
 
-L'applicazione sarà disponibile su http://localhost:3000.
+Il frontend è disponibile su `http://localhost:3000`; il backend espone la porta `8080` e MySQL la porta host `3307`.
 
+Il backend legge la configurazione del database dalle variabili `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` e `DB_PORT`, fornite da Docker Compose.
 
----
+## Importazione manuale del database
 
+Se devi importare lo schema SQL manualmente, usa la password impostata nel tuo file `.env`:
 
-## 🔗 Comunicazione tra componenti
+```bash
+docker exec -i mysql-db mysql -uroot -p videoteca_db < videoteca.sql
+```
 
-| Componente | Porta | Descrizione                        |
-| ---------- | ----- | ---------------------------------- |
-| Client     | 3000  | Interfaccia utente (React)         |
-| Server     | 8080  | API REST (C, via TCP)              |
-| MySQL      | 3307  | Database MySQL accessibile da host |
+Il client MySQL chiederà la password senza inserirla nella cronologia del terminale.
 
+## Note
 
-Nel backend, la connessione a MySQL deve avvenire con:
-mysql_real_connect(conn, "mysql-db", "root", "passwordmysql2022!", "videoteca_db", 3306, NULL, 0);
-
-
----
-
-
-## 🛠️ Docker Compose – Servizi
-
-📦 server (C backend)
--Build da ./server
--Espone la porta 8080
--Si connette al database MySQL
-
-🌐 client (React frontend)
--Usa immagine Node.js 18
--Esegue npm install && npm start
--Mappa ./client:/app
--Porta 3000
-
-⚠️ Il client non è automatico: deve essere avviato manualmente da terminale
-
-🐬 mysql (Database)
--MySQL 8
--Porta 3306 interna, esposta su localhost:3307
--Database iniziale: videoteca_db
--Volume persistente: mysql_data
-
-
----
-
-
-📥 Importazione schema SQL (opzionale)
-Per inizializzare il database, puoi usare uno script SQL:
-
-docker exec -i mysql-db mysql -uroot -ppasswordmysql2022! videoteca_db < init_schema.sql
-
-
-## ✅ Requisiti
-
--Docker
--Docker Compose
--Node.js (per avviare il client)
--MySQL client (opzionale, per ispezionare il DB)
-
-
+Non inserire credenziali reali nei sorgenti o nei file versionati. Il file `.env` è escluso da Git; usa `.env.example` come modello.
